@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inicio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="card wide">
+    <nav>
+      <a href="inicio.html">Inicio</a>
+      <a href="busqueda.html">Búsqueda</a>
+      <a href="productos.html">Productos</a>
+      <a href="acerca.html">Acerca de</a>
+      <a href="#" onclick="salir()">Cerrar sesión</a>
+    </nav>
+    <h2 id="saludo">Cargando...</h2>
+    <div id="clima"><p>Pidiendo permiso de ubicación...</p></div>
+  </div>
+  <script>
+    const iconos = id => 'https://openweathermap.org/img/wn/' + id.replace('n', 'd') + '@2x.png';
+
+    fetch('/api/me').then(r => {
+      if (!r.ok) { location.href = 'login.html'; return; }
+      return r.json();
+    }).then(u => {
+      if (!u) return;
+      document.getElementById('saludo').textContent = 'Hola, ' + u.nombre;
+      pedirUbicacion();
+    });
+
+    function pedirUbicacion() {
+      const cont = document.getElementById('clima');
+      if (!navigator.geolocation) { cont.textContent = 'Tu navegador no soporta geolocalización'; return; }
+      navigator.geolocation.getCurrentPosition(
+        pos => cargarClima(pos.coords.latitude, pos.coords.longitude),
+        () => { cont.textContent = 'No diste permiso de ubicación, actívalo en el candado de la barra y recarga.'; }
+      );
+    }
+
+    async function cargarClima(lat, lon) {
+      const cont = document.getElementById('clima');
+      const r = await fetch('/api/clima?lat=' + lat + '&lon=' + lon);
+      const d = await r.json();
+      if (!r.ok) { cont.textContent = d.error; return; }
+      const a = d.actual;
+      let html = '<div class="actual">' +
+        '<h3>' + a.name + '</h3>' +
+        '<img src="' + iconos(a.weather[0].icon) + '" alt="clima">' +
+        '<div class="temp">' + Math.round(a.main.temp) + '°C</div>' +
+        '<p>' + a.weather[0].description + '</p>' +
+        '<p>Sensación: ' + Math.round(a.main.feels_like) + '°C · Humedad: ' + a.main.humidity + '%</p>' +
+        '</div><div class="pron">';
+      d.pronostico.forEach(p => {
+        const fecha = new Date(p.dt * 1000).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' });
+        html += '<div class="dia"><b>' + fecha + '</b><br>' +
+          '<img src="' + iconos(p.weather[0].icon) + '" alt="clima"><br>' +
+          Math.round(p.main.temp) + '°C<br><small>' + p.weather[0].description + '</small></div>';
+      });
+      cont.innerHTML = html + '</div>';
+    }
+
+    async function salir() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = 'login.html';
+    }
+  </script>
+</body>
+</html>

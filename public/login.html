@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="card">
+    <h1>Iniciar sesión</h1>
+    <input id="email" type="email" placeholder="Correo">
+    <input id="password" type="password" placeholder="Contraseña">
+    <button onclick="entrar()">Entrar</button>
+    <p id="msg"></p>
+    <p>¿No tienes cuenta? <a href="registro.html">Regístrate</a></p>
+  </div>
+  <script>
+    async function entrar() {
+      const body = {
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+      };
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      if (d.ok) location.href = 'inicio.html';
+      else document.getElementById('msg').textContent = d.error;
+    }
+  </script>
+</body>
+</html>

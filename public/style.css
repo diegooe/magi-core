@@ -1,0 +1,15 @@
+body { font-family: Arial, sans-serif; background: #f2f4f8; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+.card { background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.1); width: 320px; }
+input { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+button { width: 100%; padding: 10px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; cursor: pointer; margin-top: 8px; }
+#msg { color: #c0392b; }
+
+.wide { width: 90%; max-width: 700px; }
+nav { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid #ddd; }
+nav a { text-decoration: none; color: #2563eb; font-weight: bold; }
+.actual { text-align: center; }
+.actual img { width: 120px; }
+.temp { font-size: 42px; font-weight: bold; }
+.pron { display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; margin-top: 16px; }
+.dia { text-align: center; flex: 1; min-width: 90px; background: #f2f4f8; border-radius: 8px; padding: 8px; }
+.dia img { width: 50px; }

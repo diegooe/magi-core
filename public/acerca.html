@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acerca de</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    #mapa { height: 320px; border-radius: 10px; margin-top: 12px; }
+    .info { line-height: 1.5; }
+    .contacto { background: #f2f4f8; border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
+    .contacto p { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div class="card wide">
+    <nav>
+      <a href="inicio.html">Inicio</a>
+      <a href="busqueda.html">Búsqueda</a>
+      <a href="productos.html">Productos</a>
+      <a href="acerca.html">Acerca de</a>
+      <a href="#" onclick="salir()">Cerrar sesión</a>
+    </nav>
+
+    <h2>Acerca de Magi Core</h2>
+    <div class="info">
+      <p>Magi Core es una tienda en línea de accesorios tecnológicos: audífonos, relojes inteligentes y cargadores de calidad a precios accesibles, con compra rápida y pago seguro desde cualquier dispositivo.</p>
+      <p><b>Misión:</b> hacer que la tecnología de uso diario sea accesible para todos, con productos confiables y buena atención.</p>
+      <p><b>Visión:</b> ser la tienda de accesorios tecnológicos favorita de la región.</p>
+    </div>
+
+    <div class="contacto">
+      <h3>Contacto</h3>
+      <p>📍 Av. 16 de Septiembre, Zona Centro, Ciudad Juárez, Chihuahua</p>
+      <p>📞 (656) 123-4567</p>
+      <p>✉️ contacto@magicore.mx</p>
+      <p>🕘 Lunes a sábado, de 9:00 a 19:00</p>
+    </div>
+
+    <h3>¿Dónde estamos?</h3>
+    <div id="mapa"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Ubicación de ejemplo de la empresa (centro de Ciudad Juárez)
+    const EMPRESA = { lat: 31.7389, lon: -106.4870 };
+
+    fetch('/api/me').then(r => {
+      if (!r.ok) location.href = 'login.html';
+    });
+
+    const mapa = L.map('mapa').setView([EMPRESA.lat, EMPRESA.lon], 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(mapa);
+    L.marker([EMPRESA.lat, EMPRESA.lon]).addTo(mapa)
+      .bindPopup('<b>Magi Core</b><br>Av. 16 de Septiembre, Zona Centro').openPopup();
+
+    async function salir() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = 'login.html';
+    }
+  </script>
+</body>
+</html>

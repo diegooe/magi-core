@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Productos</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .grid { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+    .prod { flex: 1; min-width: 180px; background: #f2f4f8; border-radius: 10px; padding: 14px; text-align: center; }
+    .prod .emoji { font-size: 48px; }
+    .prod h3 { margin: 8px 0 4px; }
+    .prod p { margin: 4px 0; color: #444; font-size: 14px; }
+    .precio { font-weight: bold; font-size: 18px; }
+    .prod.sel { outline: 3px solid #2563eb; }
+    #pago { margin-top: 20px; padding-top: 14px; border-top: 1px solid #ddd; }
+    #resultado { margin-top: 12px; font-weight: bold; }
+    .ok { color: green; }
+    .error { color: #c0392b; }
+  </style>
+</head>
+<body>
+  <div class="card wide">
+    <nav>
+      <a href="inicio.html">Inicio</a>
+      <a href="busqueda.html">Búsqueda</a>
+      <a href="productos.html">Productos</a>
+      <a href="acerca.html">Acerca de</a>
+      <a href="#" onclick="salir()">Cerrar sesión</a>
+    </nav>
+    <h2>Nuestros productos</h2>
+    <div class="grid" id="catalogo"></div>
+
+    <div id="pago" style="display:none">
+      <h3>Resumen de compra</h3>
+      <p id="resumen"></p>
+      <div id="paypal-boton"></div>
+    </div>
+    <p id="resultado"></p>
+  </div>
+
+  <script>
+    // Client ID de PayPal sandbox (se reemplaza con el tuyo)
+    const PAYPAL_CLIENT_ID = 'BAADTJEuqcJk35Q9eGnfe8_NWQCdcvzEadxQAJefyGW4G1VqZtHQ9sa1_cvXyxFiLt0Qt7EFDC_Jo-Dkkc';
+
+    // Cambia nombres, descripciones y precios por los de tu empresa
+    const productos = [
+      { id: 1, emoji: '🎧', nombre: 'Audífonos Magi Pods', desc: 'Audífonos Bluetooth con estuche de carga', precio: 349 },
+      { id: 2, emoji: '⌚', nombre: 'Smartwatch Magi Fit', desc: 'Reloj inteligente con monitor de actividad', precio: 599 },
+      { id: 3, emoji: '🔌', nombre: 'Cargador Magi Charge', desc: 'Cargador USB-C de carga rápida de 30W', precio: 199 }
+    ];
+
+    let seleccionado = null;
+
+    fetch('/api/me').then(r => {
+      if (!r.ok) location.href = 'login.html';
+      else pintarCatalogo();
+    });
+
+    function pintarCatalogo() {
+      const cont = document.getElementById('catalogo');
+      cont.innerHTML = '';
+      productos.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'prod';
+        div.id = 'prod-' + p.id;
+        div.innerHTML = '<div class="emoji">' + p.emoji + '</div>' +
+          '<h3>' + p.nombre + '</h3>' +
+          '<p>' + p.desc + '</p>' +
+          '<p class="precio">$' + p.precio.toFixed(2) + ' MXN</p>' +
+          '<button onclick="elegir(' + p.id + ')">Comprar</button>';
+        cont.appendChild(div);
+      });
+    }
+
+    function elegir(id) {
+      seleccionado = productos.find(p => p.id === id);
+      document.querySelectorAll('.prod').forEach(d => d.classList.remove('sel'));
+      document.getElementById('prod-' + id).classList.add('sel');
+      document.getElementById('resultado').textContent = '';
+      document.getElementById('resumen').textContent =
+        seleccionado.nombre + ' — $' + seleccionado.precio.toFixed(2) + ' MXN';
+      document.getElementById('pago').style.display = 'block';
+      cargarPayPal(mostrarBoton);
+    }
+
+    function cargarPayPal(cb) {
+      if (window.paypal) return cb();
+      const s = document.createElement('script');
+      s.src = 'https://www.paypal.com/sdk/js?client-id=' + PAYPAL_CLIENT_ID + '&currency=MXN';
+      s.onload = cb;
+      s.onerror = () => {
+        const r = document.getElementById('resultado');
+        r.className = 'error';
+        r.textContent = 'No se pudo cargar PayPal. Revisa el Client ID.';
+      };
+      document.head.appendChild(s);
+    }
+
+    function mostrarBoton() {
+      const cont = document.getElementById('paypal-boton');
+      cont.innerHTML = '';
+      const res = document.getElementById('resultado');
+      paypal.Buttons({
+        createOrder: (data, actions) => actions.order.create({
+          purchase_units: [{
+            description: seleccionado.nombre,
+            amount: { currency_code: 'MXN', value: seleccionado.precio.toFixed(2) }
+          }]
+        }),
+        onApprove: (data, actions) => actions.order.capture().then(det => {
+          res.className = 'ok';
+          res.textContent = 'Pago simulado exitoso. Gracias, ' + det.payer.name.given_name +
+            '. ID de la orden: ' + det.id;
+          cont.innerHTML = '';
+        }),
+        onCancel: () => { res.className = 'error'; res.textContent = 'Cancelaste el pago.'; },
+        onError: () => { res.className = 'error'; res.textContent = 'Hubo un error con el pago.'; }
+      }).render('#paypal-boton');
+    }
+
+    async function salir() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = 'login.html';
+    }
+  </script>
+</body>
+</html>

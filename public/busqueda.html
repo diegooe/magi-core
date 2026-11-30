@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Búsqueda</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    #mapa { height: 420px; border-radius: 10px; margin-top: 12px; }
+    .filtros { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .filtros select { padding: 8px; border-radius: 6px; border: 1px solid #ccc; }
+    .filtros button { width: auto; margin-top: 0; padding: 8px 14px; }
+    #lista { margin-top: 12px; padding-left: 18px; }
+    #estado { color: #555; margin: 8px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="card wide">
+    <nav>
+      <a href="inicio.html">Inicio</a>
+      <a href="busqueda.html">Búsqueda</a>
+      <a href="productos.html">Productos</a>
+      <a href="acerca.html">Acerca de</a>
+      <a href="#" onclick="salir()">Cerrar sesión</a>
+    </nav>
+    <h2>Lugares cerca de ti</h2>
+    <div class="filtros">
+      <select id="categoria">
+        <option value="catering.restaurant">Restaurantes</option>
+        <option value="catering.cafe">Cafeterías</option>
+        <option value="commercial.supermarket">Supermercados</option>
+        <option value="healthcare.pharmacy">Farmacias</option>
+        <option value="service.financial.atm">Cajeros</option>
+        <option value="entertainment.cinema">Cines</option>
+      </select>
+      <button onclick="buscar()">Buscar</button>
+    </div>
+    <p id="estado">Pidiendo permiso de ubicación...</p>
+    <div id="mapa"></div>
+    <ol id="lista"></ol>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let mapa, capa, miLat, miLon;
+
+    const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    fetch('/api/me').then(r => {
+      if (!r.ok) location.href = 'login.html';
+      else iniciar();
+    });
+
+    function iniciar() {
+      const estado = document.getElementById('estado');
+      if (!navigator.geolocation) { estado.textContent = 'Tu navegador no soporta geolocalización'; return; }
+      navigator.geolocation.getCurrentPosition(pos => {
+        miLat = pos.coords.latitude;
+        miLon = pos.coords.longitude;
+        mapa = L.map('mapa').setView([miLat, miLon], 14);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(mapa);
+        L.circleMarker([miLat, miLon], { radius: 10, color: '#fff', weight: 3, fillColor: '#e11d48', fillOpacity: 1 }).addTo(mapa).bindPopup('Tú estás aquí').openPopup();
+        capa = L.layerGroup().addTo(mapa);
+        estado.textContent = 'Ubicación lista. Elige una categoría y dale a Buscar.';
+        buscar();
+      }, () => {
+        estado.textContent = 'No diste permiso de ubicación, actívalo en el candado de la barra y recarga.';
+      });
+    }
+
+    async function buscar() {
+      if (!mapa) return;
+      const estado = document.getElementById('estado');
+      const lista = document.getElementById('lista');
+      const cat = document.getElementById('categoria').value;
+      estado.textContent = 'Buscando...';
+      lista.innerHTML = '';
+      capa.clearLayers();
+      const r = await fetch('/api/lugares?lat=' + miLat + '&lon=' + miLon + '&categoria=' + encodeURIComponent(cat));
+      const d = await r.json();
+      if (!r.ok) { estado.textContent = d.error; return; }
+      if (!d.lugares.length) { estado.textContent = 'No encontré lugares de esa categoría cerca.'; return; }
+      estado.textContent = 'Encontré ' + d.lugares.length + ' lugares a menos de 3 km.';
+      d.lugares.forEach(p => {
+        const nombre = p.name || 'Sin nombre';
+        const dir = p.address_line2 || p.formatted || '';
+        L.marker([p.lat, p.lon]).addTo(capa).bindPopup('<b>' + esc(nombre) + '</b><br>' + esc(dir));
+        const li = document.createElement('li');
+        li.textContent = nombre + (p.distance ? ' (' + Math.round(p.distance) + ' m)' : '');
+        lista.appendChild(li);
+      });
+    }
+
+    async function salir() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = 'login.html';
+    }
+  </script>
+</body>
+</html>
