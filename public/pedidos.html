@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis pedidos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="tema.js"></script>
+</head>
+<body>
+  <div class="card wide">
+    <nav>
+      <a href="inicio.html">Inicio</a>
+      <a href="busqueda.html">Búsqueda</a>
+      <a href="productos.html">Productos</a>
+      <a href="pedidos.html" aria-current="page">Pedidos</a>
+      <a href="ventas.html">Ventas</a>
+      <a href="acerca.html">Acerca de</a>
+      <a href="#" onclick="salir()">Cerrar sesión</a>
+    </nav>
+    <h2>Mis pedidos</h2>
+    <div id="lista-pedidos" class="chips"></div>
+    <div id="detalle"></div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+  <script src="seguimiento.js"></script>
+  <script src="notificaciones.js"></script>
+  <script>
+    let pedidos = [];
+
+    fetch('/api/me').then(r => {
+      if (!r.ok) location.href = 'login.html'; else cargar();
+    });
+
+    async function cargar() {
+      try {
+        const r = await fetch('/api/pedidos');
+        pedidos = r.ok ? (await r.json()).pedidos : [];
+      } catch (e) { pedidos = []; }
+      const lista = document.getElementById('lista-pedidos');
+      if (!pedidos.length) {
+        lista.innerHTML = '';
+        document.getElementById('detalle').innerHTML =
+          '<div class="vacio"><div class="vacio-emoji">📭</div><h3>Todavía no tienes pedidos</h3>' +
+          '<p>Cuando compres algo, aquí verás cuándo llega, dónde va tu paquete y el clima del día de entrega.</p>' +
+          '<div class="vacio-botones"><button onclick="location.href=\'productos.html\'">Ir a productos</button>' +
+          '<button class="ghost" onclick="ejemplo()">Ver un pedido de ejemplo</button></div></div>';
+        return;
+      }
+      lista.innerHTML = pedidos.map((p, i) =>
+        '<button class="chip" data-i="' + i + '">' + p.emoji + ' ' + p.producto + '</button>').join('');
+      lista.querySelectorAll('.chip').forEach(b => b.onclick = () => ver(+b.dataset.i));
+      ver(0);
+    }
+
+    function ver(i) {
+      document.querySelectorAll('#lista-pedidos .chip').forEach((b, j) => b.classList.toggle('on', j === i));
+      Seguimiento.render(document.getElementById('detalle'), pedidos[i]);
+    }
+
+    function ejemplo() {
+      const ahora = Date.now();
+      pedidos = [{ id: 'EJEMPLO1', producto: 'Audífonos Magi Pods', emoji: '🎧', monto: 349,
+        lat: null, lon: null, creado: ahora - 3 * 36e5, entrega: ahora + 2 * 864e5 - 3 * 36e5 }];
+      if (!navigator.geolocation) return mostrarEjemplo();
+      navigator.geolocation.getCurrentPosition(
+        p => { pedidos[0].lat = p.coords.latitude; pedidos[0].lon = p.coords.longitude; mostrarEjemplo(); },
+        mostrarEjemplo, { timeout: 5000 });
+    }
+    function mostrarEjemplo() {
+      document.getElementById('lista-pedidos').innerHTML = '<button class="chip on">🎧 Audífonos Magi Pods (ejemplo)</button>';
+      Seguimiento.render(document.getElementById('detalle'), pedidos[0]);
+    }
+
+    async function salir() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = 'login.html';
+    }
+  </script>
+</body>
+</html>

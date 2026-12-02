@@ -4,20 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inicio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script src="tema.js"></script>
 </head>
 <body>
   <div class="card wide">
     <nav>
-      <a href="inicio.html">Inicio</a>
+      <a href="inicio.html" aria-current="page">Inicio</a>
       <a href="busqueda.html">Búsqueda</a>
       <a href="productos.html">Productos</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="ventas.html">Ventas</a>
       <a href="acerca.html">Acerca de</a>
       <a href="#" onclick="salir()">Cerrar sesión</a>
     </nav>
     <h2 id="saludo">Cargando...</h2>
+    <div id="aviso-pedido"></div>
     <div id="clima"><p>Pidiendo permiso de ubicación...</p></div>
   </div>
+  <script src="notificaciones.js"></script>
   <script>
     const iconos = id => 'https://openweathermap.org/img/wn/' + id.replace('n', 'd') + '@2x.png';
 
@@ -28,7 +36,24 @@
       if (!u) return;
       document.getElementById('saludo').textContent = 'Hola, ' + u.nombre;
       pedirUbicacion();
+      avisoPedido();
     });
+
+    // Si ya compraste algo, avisa cuándo llega
+    async function avisoPedido() {
+      try {
+        const r = await fetch('/api/pedidos');
+        if (!r.ok) return;
+        const p = (await r.json()).pedidos[0];
+        if (!p) return;
+        const dias = Math.max(0, Math.ceil((p.entrega - Date.now()) / 864e5));
+        const f = new Date(p.entrega).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+        document.getElementById('aviso-pedido').innerHTML =
+          '<a class="aviso-pedido" href="pedidos.html"><span class="ap-emoji">' + p.emoji + '</span>' +
+          '<span><b>' + (dias > 0 ? 'Tu pedido llega en ' + dias + (dias === 1 ? ' día' : ' días') : '¡Tu pedido llega hoy!') + '</b>' +
+          '<small>' + p.producto + ' · ' + f + '</small></span><span class="ap-go">Ver seguimiento →</span></a>';
+      } catch (e) {}
+    }
 
     function pedirUbicacion() {
       const cont = document.getElementById('clima');

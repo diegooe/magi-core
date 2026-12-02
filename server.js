@@ -108,3 +108,73 @@ app.get('/api/lugares', async (req, res) => {
     res.status(500).json({ error: 'Error al buscar lugares' });
   }
 });
+
+/* ---------- Pedidos y ventas ---------- */
+const DIAS_ENTREGA = 2;
+
+app.post('/api/pedidos', async (req, res) => {
+  if (!req.session.user) return res.status(401).json({ error: 'No hay sesión' });
+  try {
+    const { productoId, producto, emoji, monto, paypalId, lat, lon } = req.body;
+    if (!producto || !(Number(monto) > 0)) return res.status(400).json({ error: 'Datos del pedido incompletos' });
+    const ahora = Date.now();
+    const pedido = {
+      usuarioId: req.session.user.id,
+      usuario: req.session.user.nombre,
+      productoId: Number(productoId) || 0,
+      producto: String(producto).slice(0, 80),
+      emoji: String(emoji || '🛍️').slice(0, 8),
+      monto: Number(monto),
+      paypalId: String(paypalId || ''),
+      lat: Number.isFinite(Number(lat)) ? Number(lat) : null,
+      lon: Number.isFinite(Number(lon)) ? Number(lon) : null,
+      creado: ahora,
+      entrega: ahora + DIAS_ENTREGA * 86400000
+    };
+    const ref = await db.collection('pedidos').add(pedido);
+    res.json({ id: ref.id, ...pedido });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'No se pudo guardar el pedido' });
+  }
+});
+
+app.get('/api/pedidos', async (req, res) => {
+  if (!req.session.user) return res.status(401).json({ error: 'No hay sesión' });
+  try {
+    const snap = await db.collection('pedidos').where('usuarioId', '==', req.session.user.id).get();
+    const pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.creado - a.creado).slice(0, 20);
+    res.json({ pedidos });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'No se pudieron leer los pedidos' });
+  }
+});
+
+app.get('/api/ventas', async (req, res) => {
+  if (!req.session.user) return res.status(401).json({ error: 'No hay sesión' });
+  try {
+    const snap = await db.collection('pedidos').limit(3000).get();
+    const clave = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const dias = [];
+    const idx = {};
+    for (let i = 29; i >= 0; i--) {
+      const f = clave(Date.now() - i * 86400000);
+      idx[f] = dias.length;
+      dias.push({ fecha: f, total: 0, pedidos: 0, p: {} });
+    }
+    snap.docs.forEach(doc => {
+      const o = doc.data();
+      const i = idx[clave(o.creado)];
+      if (i === undefined) return;
+      const dia = dias[i];
+      dia.total += o.monto; dia.pedidos += 1;
+      const x = dia.p[o.producto] || (dia.p[o.producto] = { u: 0, t: 0 });
+      x.u += 1; x.t += o.monto;
+    });
+    res.json({ dias, pedidos: snap.size });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'No se pudieron calcular las ventas' });
+  }
+});

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ventas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="tema.js"></script>
+</head>
+<body>
+  <div class="card wide">
+    <nav>
+      <a href="inicio.html">Inicio</a>
+      <a href="busqueda.html">Búsqueda</a>
+      <a href="productos.html">Productos</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="ventas.html" aria-current="page">Ventas</a>
+      <a href="acerca.html">Acerca de</a>
+      <a href="#" onclick="salir()">Cerrar sesión</a>
+    </nav>
+    <h2>Panel de ventas</h2>
+    <div id="aviso-demo" class="aviso-demo" hidden>✨ Datos de ejemplo: haz una compra en Productos y aquí verás tus ventas reales.</div>
+    <div class="chips" id="rangos">
+      <button class="chip" data-r="7">7 días</button>
+      <button class="chip on" data-r="14">14 días</button>
+      <button class="chip" data-r="30">30 días</button>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><small>Ventas totales</small><b id="k-total">$0</b></div>
+      <div class="kpi"><small>Pedidos</small><b id="k-pedidos">0</b></div>
+      <div class="kpi"><small>Ticket promedio</small><b id="k-ticket">$0</b></div>
+      <div class="kpi"><small>Producto estrella</small><b id="k-top" class="kpi-txt">—</b></div>
+    </div>
+
+    <div class="chart-card">
+      <h3>Ventas por día</h3>
+      <div class="chart-wrap" id="linea"></div>
+    </div>
+
+    <div class="dos-col">
+      <div class="chart-card">
+        <h3>Ventas por producto</h3>
+        <div class="donut-wrap"><div id="donut"></div><ul class="leyenda" id="leyenda"></ul></div>
+      </div>
+      <div class="chart-card">
+        <h3>Unidades vendidas</h3>
+        <div id="barras" class="barras"></div>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+  <script src="notificaciones.js"></script>
+  <script>
+    const COL = ['#7c5cff', '#22d3ee', '#ff4fd8', '#3ddc97', '#ffd166'];
+    const EMOJI = { 'Audífonos Magi Pods': '🎧', 'Smartwatch Magi Fit': '⌚', 'Cargador Magi Charge': '🔌',
+      'Bocina Magi Boom': '🔊', 'Power Bank Magi Power': '🔋', 'Funda Magi Shield': '📱', 'Smart Band Magi Band': '💍' };
+    const money = v => '$' + Math.round(v).toLocaleString('es-MX');
+    let data = null, rango = 14, activo = -1;
+
+    fetch('/api/me').then(r => {
+      if (!r.ok) location.href = 'login.html'; else cargar();
+    });
+
+    async function cargar() {
+      let d = null;
+      try { const r = await fetch('/api/ventas'); if (r.ok) d = await r.json(); } catch (e) {}
+      if (!d || !d.pedidos) { d = demo(); document.getElementById('aviso-demo').hidden = false; }
+      data = d;
+      document.querySelectorAll('#rangos .chip').forEach(b => b.onclick = () => {
+        rango = +b.dataset.r;
+        document.querySelectorAll('#rangos .chip').forEach(x => x.classList.toggle('on', x === b));
+        pintar();
+      });
+      pintar();
+    }
+
+    // Datos de ejemplo (siempre iguales) para que el panel se vea lleno aunque no haya ventas
+    function demo() {
+      let s = 7;
+      const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const prods = [['Audífonos Magi Pods', 349], ['Smartwatch Magi Fit', 599], ['Cargador Magi Charge', 199]];
+      const dias = [];
+      for (let i = 29; i >= 0; i--) {
+        const f = new Date(Date.now() - i * 864e5);
+        const fecha = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
+        const dia = { fecha, total: 0, pedidos: 0, p: {} };
+        const n = Math.floor(rnd() * 5 + 1 + (29 - i) / 12);
+        for (let k = 0; k < n; k++) {
+          const pr = prods[Math.floor(Math.pow(rnd(), 1.4) * 3)];
+          const x = dia.p[pr[0]] || (dia.p[pr[0]] = { u: 0, t: 0 });
+          x.u++; x.t += pr[1]; dia.total += pr[1]; dia.pedidos++;
+        }
+        dias.push(dia);
+      }
+      return { dias, pedidos: 1 };
+    }
+
+    function pintar() {
+      const dias = data.dias.slice(-rango);
+      const total = dias.reduce((a, d) => a + d.total, 0), ped = dias.reduce((a, d) => a + d.pedidos, 0);
+      const prod = {};
+      dias.forEach(d => Object.entries(d.p).forEach(([n, v]) => {
+        const x = prod[n] || (prod[n] = { n, u: 0, t: 0 }); x.u += v.u; x.t += v.t;
+      }));
+      const lista = Object.values(prod).sort((a, b) => b.t - a.t);
+
+      countUp(document.getElementById('k-total'), total, { prefix: '$' });
+      countUp(document.getElementById('k-pedidos'), ped);
+      countUp(document.getElementById('k-ticket'), ped ? total / ped : 0, { prefix: '$' });
+      document.getElementById('k-top').textContent = lista.length ? (EMOJI[lista[0].n] || '🛍️') + ' ' + lista[0].n : '—';
+
+      lineChart(dias);
+      donut(lista, lista.reduce((a, p) => a + p.t, 0));
+      barras(lista);
+    }
+
+    /* ---------- Gráfica de línea con tooltip ---------- */
+    function lineChart(dias) {
+      const W = 720, H = 300, L = 54, R = 16, T = 16, B = 34;
+      const max = Math.max(1, ...dias.map(d => d.total));
+      const base = Math.pow(10, Math.floor(Math.log10(max))) / 2;
+      const ymax = Math.max(Math.ceil(max * 1.05 / (base * 4)) * base * 4, 100);
+      const x = i => L + (dias.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (dias.length - 1));
+      const y = v => T + (H - T - B) * (1 - v / ymax);
+      let d = 'M' + x(0) + ',' + y(dias[0].total);
+      for (let i = 1; i < dias.length; i++) {
+        const cx = (x(i - 1) + x(i)) / 2;
+        d += ' C' + cx + ',' + y(dias[i - 1].total) + ' ' + cx + ',' + y(dias[i].total) + ' ' + x(i) + ',' + y(dias[i].total);
+      }
+      const area = d + ' L' + x(dias.length - 1) + ',' + (H - B) + ' L' + x(0) + ',' + (H - B) + ' Z';
+      let g = '';
+      for (let k = 0; k <= 4; k++) {
+        const v = ymax * k / 4;
+        g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="gl"/>' +
+             '<text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" class="gt" text-anchor="end">' + money(v) + '</text>';
+      }
+      const cada = Math.ceil(dias.length / 7);
+      let xl = '';
+      dias.forEach((dd, i) => {
+        if ((dias.length - 1 - i) % cada) return;
+        const f = new Date(dd.fecha + 'T12:00:00');
+        xl += '<text x="' + x(i) + '" y="' + (H - 10) + '" class="gt" text-anchor="middle">' + f.getDate() + ' ' + f.toLocaleDateString('es-MX', { month: 'short' }) + '</text>';
+      });
+      const wrap = document.getElementById('linea');
+      wrap.innerHTML =
+        '<svg viewBox="0 0 ' + W + ' ' + H + '" class="linea-svg" role="img" aria-label="Ventas por día">' +
+        '<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c5cff" stop-opacity=".55"/><stop offset="1" stop-color="#7c5cff" stop-opacity="0"/></linearGradient>' +
+        '<linearGradient id="gl2" x1="0" x2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".6" stop-color="#22d3ee"/><stop offset="1" stop-color="#ff4fd8"/></linearGradient></defs>' +
+        g + xl + '<path d="' + area + '" fill="url(#ga)" class="area"/>' +
+        '<path d="' + d + '" fill="none" stroke="url(#gl2)" stroke-width="3.5" stroke-linecap="round" pathLength="1" class="trazo"/>' +
+        '<line class="guia" y1="' + T + '" y2="' + (H - B) + '" x1="0" x2="0"/><circle class="punto" r="6" cx="0" cy="0"/>' +
+        '<rect x="' + L + '" y="0" width="' + (W - L - R) + '" height="' + (H - B) + '" fill="transparent" class="capa"/></svg>' +
+        '<div class="tip" hidden></div>';
+      const svg = wrap.querySelector('svg'), tip = wrap.querySelector('.tip');
+      const guia = svg.querySelector('.guia'), punto = svg.querySelector('.punto');
+      function mover(e) {
+        const r = svg.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width * W;
+        let i = Math.round((px - L) / ((W - L - R) / Math.max(1, dias.length - 1)));
+        i = Math.max(0, Math.min(dias.length - 1, i));
+        const dd = dias[i], f = new Date(dd.fecha + 'T12:00:00');
+        guia.setAttribute('x1', x(i)); guia.setAttribute('x2', x(i));
+        punto.setAttribute('cx', x(i)); punto.setAttribute('cy', y(dd.total));
+        guia.style.opacity = punto.style.opacity = 1;
+        tip.hidden = false;
+        tip.innerHTML = '<b>' + f.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }) + '</b>' +
+          money(dd.total) + ' · ' + dd.pedidos + (dd.pedidos === 1 ? ' pedido' : ' pedidos');
+        tip.style.left = Math.min(Math.max(x(i) / W * 100, 14), 86) + '%';
+        tip.style.top = (y(dd.total) / H * 100) + '%';
+      }
+      const capa = svg.querySelector('.capa');
+      capa.addEventListener('pointermove', mover);
+      capa.addEventListener('pointerdown', mover);
+      capa.addEventListener('pointerleave', () => { tip.hidden = true; guia.style.opacity = punto.style.opacity = 0; });
+    }
+
+    /* ---------- Dona ---------- */
+    function donut(lista, total) {
+      const R = 70, C = 2 * Math.PI * R;
+      const box = document.getElementById('donut'), ley = document.getElementById('leyenda');
+      if (!lista.length) { box.innerHTML = '<p class="muted">Sin ventas en este periodo</p>'; ley.innerHTML = ''; return; }
+      let acc = 0;
+      const segs = lista.map((p, i) => {
+        const len = C * p.t / total, s = { len, off: -acc, c: COL[i % COL.length] }; acc += len; return s;
+      });
+      box.innerHTML = '<svg viewBox="0 0 200 200" class="donut-svg">' +
+        '<circle cx="100" cy="100" r="' + R + '" class="dona-fondo"/>' +
+        segs.map((s, i) => '<circle class="dseg" data-i="' + i + '" cx="100" cy="100" r="' + R + '" stroke="' + s.c + '" stroke-dasharray="0 ' + C + '" stroke-dashoffset="' + s.off + '" transform="rotate(-90 100 100)"/>').join('') +
+        '</svg><div class="dona-centro"><b id="dc-v">' + money(total) + '</b><small id="dc-t">total</small></div>';
+      ley.innerHTML = lista.map((p, i) => '<li data-i="' + i + '"><i style="background:' + COL[i % COL.length] + '"></i><span>' + (EMOJI[p.n] || '🛍️') + ' ' + p.n + '</span><b>' + Math.round(p.t / total * 100) + '%</b></li>').join('');
+      requestAnimationFrame(() => requestAnimationFrame(() =>
+        box.querySelectorAll(".dseg").forEach((c, i) => c.setAttribute('stroke-dasharray', Math.max(0, segs[i].len - 3) + ' ' + C))));
+      const marcar = i => {
+        box.querySelectorAll(".dseg").forEach((c, j) => c.classList.toggle('dim', i >= 0 && j !== i));
+        ley.querySelectorAll('li').forEach((l, j) => l.classList.toggle('on', j === i));
+        document.getElementById('dc-v').textContent = i >= 0 ? money(lista[i].t) : money(total);
+        document.getElementById('dc-t').textContent = i >= 0 ? lista[i].n : 'total';
+      };
+      [...box.querySelectorAll(".dseg"), ...ley.querySelectorAll('li')].forEach(el => {
+        el.addEventListener('pointerenter', () => marcar(+el.dataset.i));
+        el.addEventListener('pointerleave', () => marcar(-1));
+      });
+    }
+
+    /* ---------- Barras ---------- */
+    function barras(lista) {
+      const box = document.getElementById('barras');
+      if (!lista.length) { box.innerHTML = '<p class="muted">Sin ventas en este periodo</p>'; return; }
+      const mx = Math.max(...lista.map(p => p.u));
+      const porU = [...lista].sort((a, b) => b.u - a.u);
+      box.innerHTML = porU.map(p => {
+        const i = lista.indexOf(p);
+        return '<div class="barra"><div class="barra-t"><span>' + (EMOJI[p.n] || '🛍️') + ' ' + p.n + '</span><b>' + p.u + '</b></div>' +
+          '<div class="barra-pista"><i data-w="' + (p.u / mx * 100) + '" style="background:linear-gradient(90deg,' + COL[i % COL.length] + ',' + COL[(i + 1) % COL.length] + ')"></i></div></div>';
+      }).join('');
+      requestAnimationFrame(() => requestAnimationFrame(() =>
+        box.querySelectorAll('i').forEach(b => b.style.width = b.dataset.w + '%')));
+    }
+
+    async function salir() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = 'login.html';
+    }
+  </script>
+</body>
+</html>

@@ -4,23 +4,30 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Búsqueda</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
-    #mapa { height: 420px; border-radius: 10px; margin-top: 12px; }
-    .filtros { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .filtros select { padding: 8px; border-radius: 6px; border: 1px solid #ccc; }
-    .filtros button { width: auto; margin-top: 0; padding: 8px 14px; }
-    #lista { margin-top: 12px; padding-left: 18px; }
-    #estado { color: #555; margin: 8px 0 0; }
+    #mapa { height: 440px; border-radius: var(--radius); border: 1px solid var(--line); margin-top: 14px; }
+    .filtros { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .filtros select { padding: 11px 14px; font: inherit; color: var(--ink); background: var(--surface); border-radius: 10px; border: 1px solid var(--line); min-width: 200px; }
+    .filtros button { width: auto; margin-top: 0; padding: 11px 22px; }
+    #lista { margin-top: 20px; padding-left: 22px; columns: 2 260px; column-gap: 32px; }
+    #lista li { margin-bottom: 6px; break-inside: avoid; }
+    #estado { color: var(--muted); margin: 12px 0 0; }
   </style>
+  <script src="tema.js"></script>
 </head>
 <body>
   <div class="card wide">
     <nav>
       <a href="inicio.html">Inicio</a>
-      <a href="busqueda.html">Búsqueda</a>
+      <a href="busqueda.html" aria-current="page">Búsqueda</a>
       <a href="productos.html">Productos</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="ventas.html">Ventas</a>
       <a href="acerca.html">Acerca de</a>
       <a href="#" onclick="salir()">Cerrar sesión</a>
     </nav>
@@ -42,6 +49,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="notificaciones.js"></script>
   <script>
     let mapa, capa, miLat, miLon;
 

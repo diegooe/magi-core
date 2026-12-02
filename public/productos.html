@@ -4,19 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Productos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="tema.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
   <style>
-    .grid { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
-    .prod { flex: 1; min-width: 180px; background: #f2f4f8; border-radius: 10px; padding: 14px; text-align: center; }
-    .prod .emoji { font-size: 48px; }
-    .prod h3 { margin: 8px 0 4px; }
-    .prod p { margin: 4px 0; color: #444; font-size: 14px; }
-    .precio { font-weight: bold; font-size: 18px; }
-    .prod.sel { outline: 3px solid #2563eb; }
-    #pago { margin-top: 20px; padding-top: 14px; border-top: 1px solid #ddd; }
-    #resultado { margin-top: 12px; font-weight: bold; }
-    .ok { color: green; }
-    .error { color: #c0392b; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+    .prod { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+    .prod .emoji { font-size: 64px; height: 160px; display: flex; align-items: center; justify-content: center; background: var(--mist); }
+    .prod h3 { margin: 18px 20px 4px; }
+    .prod p { margin: 0 20px 8px; color: var(--muted); font-size: 15px; }
+    .prod .precio { color: var(--ink); font-weight: 700; font-size: 20px; margin-top: auto; padding-top: 8px; }
+    .prod button { width: calc(100% - 40px); margin: 6px 20px 20px; }
+    .prod .acciones { display: flex; gap: 10px; margin: 6px 20px 20px; }
+    .prod .acciones button { width: auto; margin: 0; flex: 1; padding: 12px 6px; font-size: 14px; white-space: nowrap; }
+    #resumen { white-space: pre-line; }
+    .prod.sel { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(11,122,117,.25); }
+    #pago { margin-top: 32px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); max-width: 520px; }
+    #resultado { margin-top: 16px; font-weight: 600; }
+    .ok { color: var(--ok); }
+    .error { color: var(--error); }
   </style>
 </head>
 <body>
@@ -24,11 +33,26 @@
     <nav>
       <a href="inicio.html">Inicio</a>
       <a href="busqueda.html">Búsqueda</a>
-      <a href="productos.html">Productos</a>
+      <a href="productos.html" aria-current="page">Productos</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="ventas.html">Ventas</a>
       <a href="acerca.html">Acerca de</a>
       <a href="#" onclick="salir()">Cerrar sesión</a>
     </nav>
     <h2>Nuestros productos</h2>
+    <div class="tienda-barra">
+      <label class="buscador"><span aria-hidden="true">🔍</span>
+        <input id="q" type="search" placeholder="Buscar productos…" autocomplete="off" aria-label="Buscar productos">
+      </label>
+      <select id="orden" aria-label="Ordenar productos">
+        <option value="rel">Ordenar: relevancia</option>
+        <option value="menor">Precio: menor a mayor</option>
+        <option value="mayor">Precio: mayor a menor</option>
+        <option value="az">Nombre: A–Z</option>
+      </select>
+    </div>
+    <div class="chips" id="cats"></div>
+    <p id="conteo" class="muted"></p>
     <div class="grid" id="catalogo"></div>
 
     <div id="pago" style="display:none">
@@ -37,51 +61,134 @@
       <div id="paypal-boton"></div>
     </div>
     <p id="resultado"></p>
+    <div id="seguimiento" style="display:none"><div class="chips" id="seg-chips"></div><div id="seg-detalle"></div></div>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+  <script src="seguimiento.js"></script>
+  <script src="notificaciones.js"></script>
   <script>
     // Client ID de PayPal sandbox (se reemplaza con el tuyo)
     const PAYPAL_CLIENT_ID = 'BAADTJEuqcJk35Q9eGnfe8_NWQCdcvzEadxQAJefyGW4G1VqZtHQ9sa1_cvXyxFiLt0Qt7EFDC_Jo-Dkkc';
 
     // Cambia nombres, descripciones y precios por los de tu empresa
     const productos = [
-      { id: 1, emoji: '🎧', nombre: 'Audífonos Magi Pods', desc: 'Audífonos Bluetooth con estuche de carga', precio: 349 },
-      { id: 2, emoji: '⌚', nombre: 'Smartwatch Magi Fit', desc: 'Reloj inteligente con monitor de actividad', precio: 599 },
-      { id: 3, emoji: '🔌', nombre: 'Cargador Magi Charge', desc: 'Cargador USB-C de carga rápida de 30W', precio: 199 }
+      { id: 1, emoji: '🎧', nombre: 'Audífonos Magi Pods', desc: 'Audífonos Bluetooth con estuche de carga', precio: 349, cat: 'Audio' },
+      { id: 2, emoji: '⌚', nombre: 'Smartwatch Magi Fit', desc: 'Reloj inteligente con monitor de actividad', precio: 599, cat: 'Wearables' },
+      { id: 3, emoji: '🔌', nombre: 'Cargador Magi Charge', desc: 'Cargador USB-C de carga rápida de 30W', precio: 199, cat: 'Accesorios' },
+      { id: 4, emoji: '🔊', nombre: 'Bocina Magi Boom', desc: 'Bocina Bluetooth resistente al agua', precio: 449, cat: 'Audio' },
+      { id: 5, emoji: '🔋', nombre: 'Power Bank Magi Power', desc: 'Batería portátil de 10,000 mAh', precio: 329, cat: 'Accesorios' },
+      { id: 6, emoji: '📱', nombre: 'Funda Magi Shield', desc: 'Funda antigolpes con soporte plegable', precio: 149, cat: 'Accesorios' },
+      { id: 7, emoji: '💍', nombre: 'Smart Band Magi Band', desc: 'Pulsera de actividad con pantalla a color', precio: 279, cat: 'Wearables' }
     ];
+    const MAX_QTY = 5;
 
-    let seleccionado = null;
+    let orden = null;          // lo que se va a pagar: { items: [{p, q}], total, desc }
+    let seleccionId = null;    // producto marcado en compra directa
+    let carrito = [];          // [{id, q}]
+    const filtro = { q: '', cat: 'Todos', orden: 'rel' };
+    const dinero = v => '$' + v.toFixed(2) + ' MXN';
+    const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    function leerCarrito() { try { return JSON.parse(localStorage.getItem('magi_carrito')) || []; } catch (e) { return []; } }
+    function guardarCarrito() { try { localStorage.setItem('magi_carrito', JSON.stringify(carrito)); } catch (e) {} }
 
     fetch('/api/me').then(r => {
       if (!r.ok) location.href = 'login.html';
-      else pintarCatalogo();
+      else iniciar();
     });
+
+    function iniciar() {
+      carrito = leerCarrito().filter(c => productos.some(p => p.id === c.id));
+      const cats = ['Todos', ...new Set(productos.map(p => p.cat))];
+      const cc = document.getElementById('cats');
+      cc.innerHTML = cats.map(c => '<button type="button" class="chip' + (c === 'Todos' ? ' on' : '') + '" data-c="' + c + '">' + c + '</button>').join('');
+      cc.addEventListener('click', e => {
+        const b = e.target.closest('[data-c]'); if (!b) return;
+        filtro.cat = b.dataset.c;
+        cc.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+        pintarCatalogo();
+      });
+      document.getElementById('q').addEventListener('input', e => { filtro.q = norm(e.target.value.trim()); pintarCatalogo(); });
+      document.getElementById('orden').addEventListener('change', e => { filtro.orden = e.target.value; pintarCatalogo(); });
+      montarCarrito();
+      pintarCatalogo();
+    }
 
     function pintarCatalogo() {
       const cont = document.getElementById('catalogo');
+      let lista = productos.filter(p =>
+        (filtro.cat === 'Todos' || p.cat === filtro.cat) &&
+        (!filtro.q || norm(p.nombre + ' ' + p.desc + ' ' + p.cat).includes(filtro.q)));
+      if (filtro.orden === 'menor') lista.sort((a, b) => a.precio - b.precio);
+      if (filtro.orden === 'mayor') lista.sort((a, b) => b.precio - a.precio);
+      if (filtro.orden === 'az') lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      document.getElementById('conteo').textContent =
+        lista.length + (lista.length === 1 ? ' producto' : ' productos');
       cont.innerHTML = '';
-      productos.forEach(p => {
+      if (!lista.length) {
+        cont.innerHTML = '<div class="vacio" style="grid-column:1/-1"><div class="vacio-emoji">🔎</div><h3>No encontramos productos</h3>' +
+          '<p>Prueba con otra palabra o quita los filtros.</p><div class="vacio-botones"><button type="button" onclick="limpiarFiltros()">Quitar filtros</button></div></div>';
+        return;
+      }
+      lista.forEach(p => {
         const div = document.createElement('div');
-        div.className = 'prod';
+        div.className = 'prod' + (p.id === seleccionId ? ' sel' : '');
         div.id = 'prod-' + p.id;
-        div.innerHTML = '<div class="emoji">' + p.emoji + '</div>' +
+        div.innerHTML = '<div class="emoji"><span class="etiqueta">' + p.cat + '</span>' + p.emoji + '</div>' +
           '<h3>' + p.nombre + '</h3>' +
           '<p>' + p.desc + '</p>' +
           '<p class="precio">$' + p.precio.toFixed(2) + ' MXN</p>' +
-          '<button onclick="elegir(' + p.id + ')">Comprar</button>';
+          '<div class="acciones"><button onclick="elegir(' + p.id + ')">Comprar</button>' +
+          '<button type="button" class="ghost" onclick="agregar(' + p.id + ', this)">🛒 Agregar</button></div>';
         cont.appendChild(div);
       });
     }
 
-    function elegir(id) {
-      seleccionado = productos.find(p => p.id === id);
-      document.querySelectorAll('.prod').forEach(d => d.classList.remove('sel'));
-      document.getElementById('prod-' + id).classList.add('sel');
+    function limpiarFiltros() {
+      filtro.q = ''; filtro.cat = 'Todos'; filtro.orden = 'rel';
+      document.getElementById('q').value = ''; document.getElementById('orden').value = 'rel';
+      document.querySelectorAll('#cats .chip').forEach((x, i) => x.classList.toggle('on', i === 0));
+      pintarCatalogo();
+    }
+
+    /* ---------- Orden de pago (compra directa o carrito) ---------- */
+    function crearOrden(items) {
+      const total = items.reduce((a, i) => a + i.p.precio * i.q, 0);
+      const desc = items.map(i => i.q > 1 ? i.p.nombre + ' x' + i.q : i.p.nombre).join(', ').slice(0, 120);
+      return { items, total, desc };
+    }
+
+    function mostrarPago(resumen) {
       document.getElementById('resultado').textContent = '';
-      document.getElementById('resumen').textContent =
-        seleccionado.nombre + ' — $' + seleccionado.precio.toFixed(2) + ' MXN';
-      document.getElementById('pago').style.display = 'block';
+      document.getElementById('resumen').textContent = resumen;
+      const pago = document.getElementById('pago');
+      pago.style.display = 'block';
+      pago.scrollIntoView({ behavior: 'smooth', block: 'center' });
       cargarPayPal(mostrarBoton);
+    }
+
+    // Compra directa de un producto (flujo original)
+    function elegir(id) {
+      const p = productos.find(x => x.id === id);
+      orden = crearOrden([{ p, q: 1 }]);
+      seleccionId = id;
+      document.querySelectorAll('.prod').forEach(d => d.classList.remove('sel'));
+      const card = document.getElementById('prod-' + id);
+      if (card) card.classList.add('sel');
+      mostrarPago(p.nombre + ' — ' + dinero(p.precio));
+    }
+
+    // Pagar todo el carrito
+    function pagarCarrito() {
+      if (!carrito.length) return;
+      orden = crearOrden(carrito.map(c => ({ p: productos.find(x => x.id === c.id), q: c.q })));
+      seleccionId = null;
+      document.querySelectorAll('.prod').forEach(d => d.classList.remove('sel'));
+      cerrarCarrito();
+      mostrarPago(orden.items.map(i => i.p.emoji + ' ' + i.p.nombre + ' × ' + i.q + ' — ' + dinero(i.p.precio * i.q)).join('\n') +
+        '\nTotal: ' + dinero(orden.total));
     }
 
     function cargarPayPal(cb) {
@@ -104,19 +211,154 @@
       paypal.Buttons({
         createOrder: (data, actions) => actions.order.create({
           purchase_units: [{
-            description: seleccionado.nombre,
-            amount: { currency_code: 'MXN', value: seleccionado.precio.toFixed(2) }
+            description: orden.desc,
+            amount: { currency_code: 'MXN', value: orden.total.toFixed(2) }
           }]
         }),
         onApprove: (data, actions) => actions.order.capture().then(det => {
           res.className = 'ok';
-          res.textContent = 'Pago simulado exitoso. Gracias, ' + det.payer.name.given_name +
+          res.textContent = '¡Pago exitoso! Gracias, ' + det.payer.name.given_name +
             '. ID de la orden: ' + det.id;
           cont.innerHTML = '';
+          completarCompra(det.id);
         }),
         onCancel: () => { res.className = 'error'; res.textContent = 'Cancelaste el pago.'; },
         onError: () => { res.className = 'error'; res.textContent = 'Hubo un error con el pago.'; }
       }).render('#paypal-boton');
+    }
+
+    function ubicacion() {
+      return new Promise(ok => {
+        const def = { lat: 31.7389, lon: -106.487 };
+        if (!navigator.geolocation) return ok(def);
+        navigator.geolocation.getCurrentPosition(
+          p => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), () => ok(def), { timeout: 6000 });
+      });
+    }
+
+    async function guardarPedido(prod, paypalId, pos) {
+      try {
+        const r = await fetch('/api/pedidos', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productoId: prod.id, producto: prod.nombre, emoji: prod.emoji,
+            monto: prod.precio, paypalId, lat: pos.lat, lon: pos.lon })
+        });
+        if (r.ok) return await r.json();
+      } catch (e) {}
+      const ahora = Date.now();
+      return { id: (paypalId || 'LOCAL') + '-' + prod.id + '-' + Math.random().toString(36).slice(2, 6),
+        producto: prod.nombre, emoji: prod.emoji, monto: prod.precio,
+        lat: pos.lat, lon: pos.lon, creado: ahora, entrega: ahora + 2 * 864e5 };
+    }
+
+    // Guarda los pedidos (uno por unidad), muestra el seguimiento y lanza confeti
+    async function completarCompra(paypalId) {
+      const o = orden;
+      const pos = await ubicacion();
+      const tareas = [];
+      o.items.forEach(it => { for (let k = 0; k < it.q; k++) tareas.push(guardarPedido(it.p, paypalId, pos)); });
+      const pedidos = await Promise.all(tareas);
+
+      if (o.desdeCarrito) { carrito = []; guardarCarrito(); pintarCarrito(); }
+
+      pedidos.forEach(p => { if (window.Notif) Notif.registrar(p.id, 0); });
+      if (window.Notif) Notif.push(pedidos.length > 1
+        ? '¡Pago recibido! ' + pedidos.length + ' productos llegan en 2 días'
+        : Notif.mensaje(pedidos[0].producto, 0), '✅');
+
+      document.getElementById('pago').style.display = 'none';
+      const box = document.getElementById('seguimiento');
+      box.style.display = 'block';
+      const chips = document.getElementById('seg-chips'), det = document.getElementById('seg-detalle');
+      const ver = i => {
+        chips.querySelectorAll('.chip').forEach((b, j) => b.classList.toggle('on', j === i));
+        Seguimiento.render(det, pedidos[i]);
+      };
+      chips.innerHTML = pedidos.length > 1
+        ? pedidos.map((p, i) => '<button type="button" class="chip" data-i="' + i + '">' + p.emoji + ' ' + p.producto + '</button>').join('') : '';
+      chips.onclick = e => { const b = e.target.closest('[data-i]'); if (b) ver(+b.dataset.i); };
+      ver(0);
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      confetti();
+    }
+
+    /* ---------- Carrito ---------- */
+    let fabCarrito, panelCarrito, velo;
+
+    function montarCarrito() {
+      fabCarrito = document.createElement('button');
+      fabCarrito.type = 'button'; fabCarrito.className = 'fab'; fabCarrito.title = 'Carrito'; fabCarrito.setAttribute('aria-label', 'Carrito');
+      fabCarrito.innerHTML = '🛒<span class="badge" hidden>0</span>';
+      fabCarrito.onclick = abrirCarrito;
+      if (window.FAB) FAB.add(fabCarrito); else document.body.appendChild(fabCarrito);
+
+      velo = document.createElement('div'); velo.className = 'velo'; velo.hidden = true; velo.onclick = cerrarCarrito;
+      panelCarrito = document.createElement('aside'); panelCarrito.className = 'carrito'; panelCarrito.setAttribute('aria-label', 'Carrito de compras');
+      document.body.append(velo, panelCarrito);
+      panelCarrito.addEventListener('click', e => {
+        const b = e.target.closest('[data-a]'); if (!b) return;
+        const id = +b.dataset.id, a = b.dataset.a;
+        if (a === 'mas') cambiarQty(id, 1);
+        if (a === 'menos') cambiarQty(id, -1);
+        if (a === 'quitar') { carrito = carrito.filter(c => c.id !== id); guardarCarrito(); pintarCarrito(); }
+        if (a === 'vaciar') { carrito = []; guardarCarrito(); pintarCarrito(); }
+        if (a === 'cerrar') cerrarCarrito();
+        if (a === 'pagar') { orden = null; pagarCarrito(); if (orden) orden.desdeCarrito = true; }
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarCarrito(); });
+      pintarCarrito();
+    }
+
+    function cambiarQty(id, d) {
+      const c = carrito.find(x => x.id === id); if (!c) return;
+      c.q = Math.min(MAX_QTY, Math.max(1, c.q + d));
+      guardarCarrito(); pintarCarrito();
+    }
+
+    function pintarCarrito() {
+      const n = carrito.reduce((a, c) => a + c.q, 0);
+      const bd = fabCarrito.querySelector('.badge');
+      bd.textContent = n; bd.hidden = !n;
+      let total = 0;
+      const filas = carrito.map(c => {
+        const p = productos.find(x => x.id === c.id); total += p.precio * c.q;
+        return '<li><span class="ci-emoji">' + p.emoji + '</span><div class="ci-info"><b>' + p.nombre + '</b><small>' + dinero(p.precio) + '</small>' +
+          '<div class="stepper"><button type="button" class="mini" data-a="menos" data-id="' + p.id + '" aria-label="Quitar uno"' + (c.q <= 1 ? ' disabled' : '') + '>−</button>' +
+          '<span>' + c.q + '</span><button type="button" class="mini" data-a="mas" data-id="' + p.id + '" aria-label="Agregar uno"' + (c.q >= MAX_QTY ? ' disabled' : '') + '>+</button></div></div>' +
+          '<div class="ci-der"><b>' + dinero(p.precio * c.q) + '</b><button type="button" class="mini txt" data-a="quitar" data-id="' + p.id + '">Quitar</button></div></li>';
+      }).join('');
+      panelCarrito.innerHTML =
+        '<header><h3>🛒 Tu carrito</h3><button type="button" class="mini" data-a="cerrar" aria-label="Cerrar">✕</button></header>' +
+        (carrito.length
+          ? '<ul class="ci-lista">' + filas + '</ul><footer><div class="ci-total"><span>Total</span><b>' + dinero(total) + '</b></div>' +
+            '<button type="button" data-a="pagar">Pagar carrito</button><button type="button" class="ghost" data-a="vaciar">Vaciar carrito</button></footer>'
+          : '<div class="ci-vacio"><div class="vacio-emoji">🛒</div><p>Tu carrito está vacío.<br>Agrega productos con el botón “🛒 Agregar”.</p></div>');
+    }
+
+    function abrirCarrito() { pintarCarrito(); velo.hidden = false; requestAnimationFrame(() => { velo.classList.add('on'); panelCarrito.classList.add('abierto'); }); }
+    function cerrarCarrito() { if (!velo) return; velo.classList.remove('on'); panelCarrito.classList.remove('abierto'); setTimeout(() => { velo.hidden = true; }, 350); }
+
+    function agregar(id, btn) {
+      const c = carrito.find(x => x.id === id);
+      if (c) { if (c.q >= MAX_QTY) { if (window.Notif) Notif.push('Máximo ' + MAX_QTY + ' unidades por producto', '⚠️'); return; } c.q++; }
+      else carrito.push({ id, q: 1 });
+      guardarCarrito(); pintarCarrito();
+      volar(id, btn);
+    }
+
+    // El emoji "vuela" hasta el carrito
+    function volar(id, btn) {
+      fabCarrito.classList.remove('rebota'); void fabCarrito.offsetWidth; fabCarrito.classList.add('rebota');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !btn) return;
+      const p = productos.find(x => x.id === id);
+      const a = btn.getBoundingClientRect(), b = fabCarrito.getBoundingClientRect();
+      const el = document.createElement('div'); el.textContent = p.emoji; el.className = 'vuela';
+      el.style.left = (a.left + a.width / 2 - 16) + 'px'; el.style.top = (a.top + a.height / 2 - 16) + 'px';
+      document.body.appendChild(el);
+      el.animate([
+        { transform: 'translate(0,0) scale(1.2)', opacity: 1 },
+        { transform: 'translate(' + (b.left + b.width / 2 - a.left - a.width / 2) + 'px,' + (b.top + b.height / 2 - a.top - a.height / 2) + 'px) scale(.3)', opacity: .2 }
+      ], { duration: 700, easing: 'cubic-bezier(.5,-0.2,.7,.4)' }).onfinish = () => el.remove();
     }
 
     async function salir() {
