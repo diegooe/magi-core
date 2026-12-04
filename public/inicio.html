@@ -21,9 +21,36 @@
       <a href="acerca.html">Acerca de</a>
       <a href="#" onclick="salir()">Cerrar sesión</a>
     </nav>
-    <h2 id="saludo">Cargando...</h2>
+    <div class="inicio-top">
+      <section class="hero-emp">
+        <p class="hero-hola" id="saludo">Cargando...</p>
+        <h1>Magi Core</h1>
+        <p class="hero-lema">Tecnología de uso diario, accesible para todos.</p>
+        <p>Tienda en línea de accesorios tecnológicos: audífonos, relojes inteligentes y cargadores de calidad a precios accesibles, con compra rápida y pago seguro desde cualquier dispositivo.</p>
+        <div class="hero-btns">
+          <a class="btn-link" href="productos.html">Ver productos</a>
+          <a class="btn-link ghost-link" href="acerca.html">Conócenos</a>
+        </div>
+      </section>
+      <aside class="clima-widget" id="clima" aria-label="Clima">
+        <p class="cw-msg">Pidiendo permiso de ubicación...</p>
+      </aside>
+    </div>
+
     <div id="aviso-pedido"></div>
-    <div id="clima"><p>Pidiendo permiso de ubicación...</p></div>
+
+    <div class="emp-grid">
+      <article class="emp-card"><span>🎯</span><h3>Misión</h3><p>Hacer que la tecnología de uso diario sea accesible para todos, con productos confiables y buena atención.</p></article>
+      <article class="emp-card"><span>🔭</span><h3>Visión</h3><p>Ser la tienda de accesorios tecnológicos favorita de la región.</p></article>
+      <article class="emp-card"><span>📍</span><h3>Contacto</h3>
+        <p>Av. 16 de Septiembre, Zona Centro, Ciudad Juárez, Chihuahua</p>
+        <p>📞 (656) 123-4567<br>✉️ contacto@magicore.mx</p>
+        <p>🕘 Lunes a sábado, de 9:00 a 19:00</p></article>
+    </div>
+
+    <div class="emp-ventajas">
+      <span>🚚 Envío con seguimiento</span><span>🔒 Pago seguro con PayPal</span><span>⭐ Productos confiables</span><span>💬 Buena atención</span>
+    </div>
   </div>
   <script src="notificaciones.js"></script>
   <script>
@@ -34,7 +61,7 @@
       return r.json();
     }).then(u => {
       if (!u) return;
-      document.getElementById('saludo').textContent = 'Hola, ' + u.nombre;
+      document.getElementById('saludo').textContent = 'Hola, ' + u.nombre + ' 👋';
       pedirUbicacion();
       avisoPedido();
     });
@@ -57,10 +84,10 @@
 
     function pedirUbicacion() {
       const cont = document.getElementById('clima');
-      if (!navigator.geolocation) { cont.textContent = 'Tu navegador no soporta geolocalización'; return; }
+      if (!navigator.geolocation) { cont.innerHTML = '<p class="cw-msg">Tu navegador no soporta geolocalización</p>'; return; }
       navigator.geolocation.getCurrentPosition(
         pos => cargarClima(pos.coords.latitude, pos.coords.longitude),
-        () => { cont.textContent = 'No diste permiso de ubicación, actívalo en el candado de la barra y recarga.'; }
+        () => { cont.innerHTML = '<p class="cw-msg">Sin permiso de ubicación: actívalo en el candado de la barra y recarga.</p>'; }
       );
     }
 
@@ -68,22 +95,26 @@
       const cont = document.getElementById('clima');
       const r = await fetch('/api/clima?lat=' + lat + '&lon=' + lon);
       const d = await r.json();
-      if (!r.ok) { cont.textContent = d.error; return; }
+      if (!r.ok) { cont.innerHTML = '<p class="cw-msg">' + d.error + '</p>'; return; }
       const a = d.actual;
-      let html = '<div class="actual">' +
-        '<h3>' + a.name + '</h3>' +
-        '<img src="' + iconos(a.weather[0].icon) + '" alt="clima">' +
-        '<div class="temp">' + Math.round(a.main.temp) + '°C</div>' +
-        '<p>' + a.weather[0].description + '</p>' +
-        '<p>Sensación: ' + Math.round(a.main.feels_like) + '°C · Humedad: ' + a.main.humidity + '%</p>' +
-        '</div><div class="pron">';
+      let html = '<div class="cw-main"><img src="' + iconos(a.weather[0].icon) + '" alt="clima">' +
+        '<div><div class="cw-temp">' + Math.round(a.main.temp) + '°C</div><div class="cw-ciudad">' + a.name + '</div></div></div>' +
+        '<p class="cw-desc">' + a.weather[0].description + ' · Sensación ' + Math.round(a.main.feels_like) + '°C · Humedad ' + a.main.humidity + '%</p>' +
+        '<button type="button" class="cw-toggle" aria-expanded="false" onclick="verPron(this)">Ver pronóstico ▾</button>' +
+        '<div class="pron cw-pron" hidden>';
       d.pronostico.forEach(p => {
         const fecha = new Date(p.dt * 1000).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' });
         html += '<div class="dia"><b>' + fecha + '</b><br>' +
           '<img src="' + iconos(p.weather[0].icon) + '" alt="clima"><br>' +
-          Math.round(p.main.temp) + '°C<br><small>' + p.weather[0].description + '</small></div>';
+          Math.round(p.main.temp) + '°C</div>';
       });
       cont.innerHTML = html + '</div>';
+    }
+    function verPron(b) {
+      const p = document.querySelector('.cw-pron');
+      p.hidden = !p.hidden;
+      b.setAttribute('aria-expanded', String(!p.hidden));
+      b.textContent = p.hidden ? 'Ver pronóstico ▾' : 'Ocultar pronóstico ▴';
     }
 
     async function salir() {
